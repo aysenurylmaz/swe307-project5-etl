@@ -1,0 +1,31 @@
+# Secrets & AWS keys (ASLA GitHub'a atma!)
+*.pem
+*.ppk
+*.key
+.env
+.env.local
+secrets/
+
+# Local binaries & archives
+*.tar.gz
+*.tgz
+*.zip
+*.jar
+
+# NiFi / Hadoop / Hive runtime logs & temp data
+*.log
+logs/
+work/
+tmp/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
