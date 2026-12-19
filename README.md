@@ -69,8 +69,8 @@ flowchart LR
 | **Faz 1** | Repo iskeleti, `.gitignore` güvenliği, veri seti analizi | **Tamamlandı** | [`data/`](data/), [`.env.example`](.env.example) |
 | **Faz 2** | 2 AWS EC2 (MongoDB + MySQL) kurulumu & CSV yükleme + uzak erişim testi | **Tamamlandı** | [`cloud/`](cloud/) |
 | **Faz 3** | WSL'de Apache Hive 4.0.1 + MySQL Metastore kurulumu & `big25` JSON tabloları | **Tamamlandı** | [`hive/`](hive/) |
-| **Faz 4** | WSL'de Apache NiFi kurulumu (Java 17 + JDBC + `localhost:8443`) | **Sırada** | `nifi/` *(eklenecek)* |
-| **Faz 5** | NiFi ETL Pipeline (`GetMongo` / `ExecuteSQLRecord` -> JSON -> `PutHDFS`) | Bekliyor | `nifi/` *(eklenecek)* |
+| **Faz 4** | WSL'de Apache NiFi 1.28.1 kurulumu (Java 17 + JDBC + `localhost:8443`) | **Tamamlandı** | [`nifi/`](nifi/) |
+| **Faz 5** | NiFi ETL Pipeline (`GetMongo` / `ExecuteSQL` -> Converter -> `PutHDFS`) | **Sırada** | [`nifi/`](nifi/) |
 | **Faz 6** | HiveQL `JOIN` analitik sorguları & doğrulama raporu | Bekliyor | `hive/` *(eklenecek)* |
 
 ---
