@@ -91,6 +91,10 @@ cat > "${HIVE_DIR}/conf/hive-site.xml" <<'EOF'
     <value>mr</value>
   </property>
   <property>
+    <name>mapreduce.framework.name</name>
+    <value>local</value>
+  </property>
+  <property>
     <name>hive.auto.convert.join</name>
     <value>false</value>
   </property>

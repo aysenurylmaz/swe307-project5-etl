@@ -15,18 +15,18 @@ flowchart LR
     end
 
     subgraph LOCAL["Lokal WSL Ubuntu"]
-        subgraph NIFI["Apache NiFi (Java 17 - :8443)"]
-            GM["GetMongo\n+ JSON Converter"]
-            GS["ExecuteSQLRecord\n+ JSON Writer"]
-            PH["PutHDFS\n(NDJSON)"]
+        subgraph NIFI["Apache NiFi 1.28.1 (Java 17 - :8443)"]
+            GM["1a_GetMongo_Expense\n-> 1b_ConvertRecord (NDJSON)"]
+            GS["2a_ExecuteSQL_Emp / 3a_ExecuteSQL_Dept\n-> ConvertRecord (Avro -> NDJSON)"]
+            PH["PutHDFS (replace)\nexpense.json / emp.json / dept.json"]
             GM --> PH
             GS --> PH
         end
 
         subgraph HADOOP["Hadoop 3.3.6 & Hive 4.0.1 (Java 11)"]
-            HDFS[("Hadoop HDFS :9000\n/user/hive/warehouse/big25.db/\n• dept/\n• emp/\n• expense/")]
+            HDFS[("Hadoop HDFS :9000\n/user/hive/warehouse/big25.db/\n• dept/dept.json (4)\n• emp/emp.json (14)\n• expense/expense.json (176)")]
             HIVE["Apache Hive 4.0.1\nDB: big25 (STORED AS JSONFILE)\nMetastore: Local MySQL"]
-            HQL["HiveQL Analitik JOIN Sorgulari\n(beeline / hive-big25)"]
+            HQL["HiveQL Analitik JOIN Sorgulari\n(hive-big25)"]
             HDFS --> HIVE --> HQL
         end
     end
@@ -44,34 +44,83 @@ flowchart LR
 | :--- | :--- | :--- | :---: | :--- |
 | **Kaynak DB 1 (NoSQL)** | MongoDB 8.0 | AWS EC2-1 (`swe307-mongodb`) | `27017` | `big25.expense` koleksiyonu (`176` harcama kaydı) |
 | **Kaynak DB 2 (RDBMS)** | MySQL 8.0 | AWS EC2-2 (`swe307-mysql`) | `3306` | `big25.dept` (`4` kayıt) ve `big25.emp` (`14` kayıt) |
-| **ETL Motoru** | Apache NiFi | Lokal WSL Ubuntu (Java 17) | `8443` | Buluttaki 2 DB'den veriyi çeker, JSON Lines'a çevirir, `PutHDFS` ile yazar |
-| **Dağıtık Depolama** | Hadoop HDFS | Lokal WSL Ubuntu (Java 11) | `9000` | `/user/hive/warehouse/big25.db/{dept,emp,expense}` JSON dosyalarını tutar |
+| **ETL Motoru** | Apache NiFi 1.28.1 | Lokal WSL Ubuntu (Java 17) | `8443` | Buluttaki 2 DB'den veriyi çeker, NDJSON'a çevirir, `PutHDFS` ile yazar |
+| **Dağıtık Depolama** | Hadoop HDFS 3.3.6 | Lokal WSL Ubuntu (Java 11) | `9000` | `/user/hive/warehouse/big25.db/{dept,emp,expense}` JSON dosyalarını tutar |
 | **Veri Ambarı & Analiz** | Apache Hive 4.0.1 | Lokal WSL Ubuntu (Java 11) | `beeline` | `big25` JSON tabloları üzerinde `JOIN` ile analitik sorgular |
 
-> **Java İzolasyonu Notu:** Hadoop 3.3.6 ve Hive 4.0.1 **Java 11**'e, Apache NiFi ise **Java 17**'ye kendi konfigürasyon dosyalarından (`hive-env.sh`, `nifi-env.sh`) sabitlenir; terminalde elle Java değiştirme gerekmez.
+> **Java İzolasyonu Notu:** Hadoop 3.3.6 ve Hive 4.0.1 **Java 11**'e, Apache NiFi 1.28.1 ise **Java 17**'ye kendi servis/konfigürasyon dosyalarından (`hive-env.sh`, `nifi-env.sh`, `nifi-big25.service`) sabitlenmiştir; terminalde elle Java değiştirme gerekmez.
 
 ---
 
-## Veri Seti ve Temizleme Detayları (`data/`)
-
-| Dosya | Hedef Kaynak | Satır | Veri Temizliği |
-| :--- | :--- | :---: | :--- |
-| `data/expense.csv` | EC2-1 MongoDB (`big25.expense`) | 176 | Virgülden sonraki fazla boşluklar (`" type"`, `" Food"` vb.) `load_mongodb.py` ile temizlenir; `empno`/`count` `int`, `payment` `float` olarak yüklenir |
-| `data/emp.csv` | EC2-2 MySQL (`big25.emp`) | 14 | `KING` satırındaki `\000` (`mgr`) ve boş `comm` değerleri SQL `NULL` olarak yüklenir |
-| `data/dept.csv` | EC2-2 MySQL (`big25.dept`) | 4 | 4 departman (`ACCOUNTING`, `RESEARCH`, `SALES`, `OPERATIONS`) |
-
----
-
-## Proje İlerleme Durumu
+## Proje İlerleme Durumu (Tamamlandı)
 
 | Faz | Kapsam | Durum | İlgili Klasör |
 | :--- | :--- | :---: | :--- |
 | **Faz 1** | Repo iskeleti, `.gitignore` güvenliği, veri seti analizi | **Tamamlandı** | [`data/`](data/), [`.env.example`](.env.example) |
 | **Faz 2** | 2 AWS EC2 (MongoDB + MySQL) kurulumu & CSV yükleme + uzak erişim testi | **Tamamlandı** | [`cloud/`](cloud/) |
 | **Faz 3** | WSL'de Apache Hive 4.0.1 + MySQL Metastore kurulumu & `big25` JSON tabloları | **Tamamlandı** | [`hive/`](hive/) |
-| **Faz 4** | WSL'de Apache NiFi 1.28.1 kurulumu (Java 17 + JDBC + `localhost:8443`) | **Tamamlandı** | [`nifi/`](nifi/) |
-| **Faz 5** | NiFi ETL Pipeline (`GetMongo` / `ExecuteSQL` -> Converter -> `PutHDFS`) | **Sırada** | [`nifi/`](nifi/) |
-| **Faz 6** | HiveQL `JOIN` analitik sorguları & doğrulama raporu | Bekliyor | `hive/` *(eklenecek)* |
+| **Faz 4** | WSL'de Apache NiFi 1.28.1 kurulumu (Java 17 + `systemd` + JDBC + `localhost:8443`) | **Tamamlandı** | [`nifi/`](nifi/) |
+| **Faz 5** | 12 Processor'lı NiFi ETL Pipeline (`GetMongo` / `ExecuteSQL` -> `ConvertRecord` -> `PutHDFS`) | **Tamamlandı** | [`nifi/`](nifi/) |
+| **Faz 6** | HiveQL `JOIN` analitik sorguları & ham CSV ile birebir doğrulama | **Tamamlandı** | [`hive/`](hive/), [`scripts/`](scripts/) |
+
+---
+
+## Doğrulanmış HiveQL Analitik Sonuçları (`hive/analytics_queries.hql`)
+
+### Tablo Satır Sayıları (`big25` — HDFS JSON)
+- `big25.dept`: **4** satır
+- `big25.emp`: **14** satır
+- `big25.expense`: **176** satır
+
+### 1) Food veya Appliances İçin Kim Ne Kadar Harcamış? (`emp` JOIN `expense`)
+| empno | ename | Food | Appliances | Toplam (Food + Appliances) |
+| :---: | :--- | ---: | ---: | ---: |
+| 7839 | **KING** | 891.05 | 30721.35 | **31612.40** |
+| 7844 | **TURNER** | 1367.95 | 19200.45 | **20568.40** |
+| 7369 | **SMITH** | 692.35 | 13440.00 | **14132.35** |
+| 7788 | **SCOTT** | 35.45 | 11520.90 | **11556.35** |
+| 7521 | **WARD** | 665.45 | 10240.45 | **10905.90** |
+| 7654 | **MARTIN** | 957.25 | 8960.00 | **9917.25** |
+| 7934 | **MILLER** | 643.25 | 8321.35 | **8964.60** |
+| 7900 | **JAMES** | 1071.80 | 7040.90 | **8112.70** |
+| 7876 | **ADAMS** | 984.15 | 7040.90 | **8025.05** |
+| 7566 | **JONES** | 1567.40 | 5760.45 | **7327.85** |
+| 7782 | **CLARK** | 863.40 | 5760.45 | **6623.85** |
+| 7698 | **BLAKE** | 746.50 | 4480.00 | **5226.50** |
+| 7499 | **ALLEN** | 1273.60 | 0.00 | **1273.60** |
+| 7902 | **FORD** | 994.70 | 0.00 | **994.70** |
+
+### 2) En Çok Alışverişi Hangi Departman Yapmış? (`dept` JOIN `emp` JOIN `expense`)
+| deptno | dname | Alışveriş Adedi | Toplam Harcama |
+| :---: | :--- | :---: | ---: |
+| **30** | **SALES** | **72** | **59629.35** |
+
+### 3) Toplamda En Çok Harcamayı Kim Yapmış? (`emp` JOIN `dept` JOIN `expense`)
+| empno | ename | dname | Alışveriş Adedi | Toplam Harcama |
+| :---: | :--- | :--- | :---: | ---: |
+| **7839** | **KING** | **ACCOUNTING** | **18** | **31942.40** |
+
+---
+
+## Sunum / Demo Günü Hızlı Çalıştırma Rehberi (WSL Ubuntu)
+
+1. **WSL Ubuntu terminalini aç** *(tarayıcıdan NiFi'ya erişirken bu terminal açık kalsın ki WSL2 uykuya geçmesin)*:
+   ```bash
+   cd /mnt/c/Users/<KULLANICI>/OneDrive/Desktop/SWE307/project5
+   bash scripts/status_project5.sh
+   ```
+2. **Tarayıcıda Apache NiFi arayüzünü aç:**
+   - Adres: `https://localhost:8443/nifi` *(mutlaka `https://`)*
+   - Giriş: `admin` / `Big25NiFiPass2026`
+   - `SWE307_Big25_ETL` kutusuna çift tıklayıp 3 paralel ETL hattını (`MongoDB`, `MySQL emp`, `MySQL dept` -> `ConvertRecord` -> `PutHDFS`) canlı göster.
+3. **ETL'i canlı tekrar tetiklemek istersen:**
+   ```bash
+   python3 nifi/build_pipeline.py --run
+   ```
+4. **HiveQL Analitik Sorgularını çalıştır:**
+   ```bash
+   hive-big25 -f hive/analytics_queries.hql
+   ```
 
 ---
 
@@ -92,23 +141,17 @@ project5/
 ├── hive/
 │   ├── README.md                # Hive kurulum ve beeline rehberi
 │   ├── install_hive.sh          # WSL Hive 4.0.1 + MySQL Metastore + HDFS kurulumu
-│   └── create_big25.hql         # big25 veritabanı ve STORED AS JSONFILE tabloları
+│   ├── create_big25.hql         # big25 veritabanı ve STORED AS JSONFILE tabloları
+│   └── analytics_queries.hql    # 3 analitik JOIN sorgusu + satır sayısı doğrulaması
+├── nifi/
+│   ├── README.md                # NiFi kurulum ve ETL pipeline rehberi
+│   ├── install_nifi.sh          # WSL NiFi 1.28.1 (Java 17 + systemd + JDBC)
+│   ├── build_pipeline.py        # NiFi REST API ile ETL akışı kurucu & çalıştırıcı
+│   └── big25_etl_flow.json      # Dışa aktarılmış NiFi akışı (şifreler maskeli)
+├── scripts/
+│   └── status_project5.sh       # Demo günü tek komutluk sistem kontrol betiği
 ├── .env.example                 # Bağlantı şablonu (gerçek .env ve .pem git'e eklenmez)
 ├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
-
----
-
-## Hedef Analitik HiveQL Sorguları (Faz 6)
-
-1. **Food veya Appliances harcamaları:** Hangi çalışan (isimle) `Food` veya `Appliances` için toplam ne kadar harcamış? (`emp` JOIN `expense`)
-2. **En çok alışveriş yapan departman:** Hangi departman en fazla alışverişi yapmış? (`dept` JOIN `emp` JOIN `expense`)
-3. **En çok harcama yapan kişi:** Toplamda en çok harcamayı kim yapmış? (`emp` JOIN `expense`)
-
----
-
-## Güvenlik Notu (Grup Üyeleri İçin)
-- AWS `.pem` anahtarı ve gerçek sunucu IP/şifrelerini tutan `.env` dosyası `.gitignore` ile korunmaktadır; repoya gönderilmez.
-- Kendi makinenizde test etmek için `.env.example` dosyasını `.env` olarak kopyalayıp grup içinde paylaşılan EC2 bilgilerini girebilirsiniz.

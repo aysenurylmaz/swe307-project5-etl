@@ -20,7 +20,11 @@ chmod +x install_hive.sh
 | `big25.emp` | `/user/hive/warehouse/big25.db/emp` | AWS EC2-2 MySQL |
 | `big25.expense` | `/user/hive/warehouse/big25.db/expense` | AWS EC2-1 MongoDB |
 
-## Beeline'a Bağlanma
+## Beeline'a Bağlanma ve Analitik Sorgular
 ```bash
+# Etkileşimli HiveQL kabuğu
 hive-big25
+
+# Tüm analitik JOIN sorgularını tek komutla çalıştırma
+hive-big25 -f analytics_queries.hql
 ```
