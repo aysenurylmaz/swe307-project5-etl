@@ -54,7 +54,7 @@ project5/
 
 - [x] **Faz 1:** Repo iskeleti, `.gitignore` güvenliği ve veri setlerinin analizi
 - [x] **Faz 2:** AWS EC2 (MongoDB + MySQL) kurulumu ve CSV verilerinin yüklenmesi
-- [ ] **Faz 3:** Lokal Apache Hive kurulumu ve `big25` JSON tablolarının oluşturulması
+- [x] **Faz 3:** Lokal Apache Hive kurulumu ve `big25` JSON tablolarının oluşturulması
 - [ ] **Faz 4:** Lokal Apache NiFi kurulumu
 - [ ] **Faz 5:** NiFi ETL pipeline tasarımı (Extract → Convert to JSON → Load to HDFS/Hive)
 - [ ] **Faz 6:** HiveQL `JOIN` analizleri ve doğrulama
