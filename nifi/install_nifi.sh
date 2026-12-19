@@ -76,19 +76,46 @@ sed -i 's/^nifi.web.proxy.host=.*/nifi.web.proxy.host=localhost:8443,127.0.0.1:8
 export JAVA_HOME="$JAVA17_HOME"
 "${NIFI_DIR}/bin/nifi.sh" set-single-user-credentials "$NIFI_USER" "$NIFI_PASS"
 
-# 5. Create convenient CLI helper '/usr/local/bin/nifi-big25'
-echo "[5/6] 'nifi-big25' kisayol komutu olusturuluyor..."
+# 5. Create systemd service & convenient CLI helper '/usr/local/bin/nifi-big25'
+echo "[5/6] Systemd servisi (nifi-big25.service) ve kisayol olusturuluyor..."
+NIFI_OS_USER="$(whoami)"
+sudo tee /etc/systemd/system/nifi-big25.service >/dev/null <<EOF
+[Unit]
+Description=Apache NiFi 1.28.1 (SWE307 Project 5)
+After=network.target
+
+[Service]
+Type=simple
+User=${NIFI_OS_USER}
+Environment=JAVA_HOME=${JAVA17_HOME}
+Environment=HADOOP_USER_NAME=hadoop
+ExecStart=${NIFI_DIR}/bin/nifi.sh run
+ExecStop=${NIFI_DIR}/bin/nifi.sh stop
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=50000
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 sudo tee /usr/local/bin/nifi-big25 >/dev/null <<EOF
 #!/bin/bash
-export JAVA_HOME=${JAVA17_HOME}
-export HADOOP_USER_NAME=hadoop
-exec ${NIFI_DIR}/bin/nifi.sh "\$@"
+case "\${1:-status}" in
+  start)   sudo systemctl start nifi-big25 ;;
+  stop)    sudo systemctl stop nifi-big25 ;;
+  restart) sudo systemctl restart nifi-big25 ;;
+  status)  sudo systemctl --no-pager status nifi-big25 ;;
+  *)       echo "Kullanim: nifi-big25 {start|stop|restart|status}" ;;
+esac
 EOF
 sudo chmod +x /usr/local/bin/nifi-big25
 
-# 6. Start NiFi and wait for HTTPS port 8443 to come online
-echo "[6/6] Apache NiFi baslatiliyor (ilk acilis ~30-60 sn surebilir)..."
-"${NIFI_DIR}/bin/nifi.sh" start
+# 6. Start NiFi via systemd and wait for HTTPS port 8443 to come online
+echo "[6/6] Apache NiFi systemd uzerinden baslatiliyor (ilk acilis ~30-60 sn surebilir)..."
+sudo systemctl daemon-reload
+sudo systemctl enable nifi-big25 >/dev/null 2>&1 || true
+sudo systemctl restart nifi-big25
 
 for i in $(seq 1 45); do
   if curl -sk https://localhost:8443/nifi-api/access/config | grep -q '"config"'; then
